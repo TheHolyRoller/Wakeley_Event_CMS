@@ -8,6 +8,7 @@ import { uploadEventImage } from "@/lib/r2";
 
 export type EventFormState = {
   error?: string;
+  ok?: boolean;
 };
 
 type EventPayload = {
@@ -210,7 +211,7 @@ export async function createEvent(
 
   revalidatePath("/");
   revalidatePath("/editor");
-  redirect("/editor?created=1");
+  return { ok: true };
 }
 
 export async function updateEvent(
@@ -255,7 +256,7 @@ export async function updateEvent(
   revalidatePath("/");
   revalidatePath("/editor");
   revalidatePath(`/editor/${id}`);
-  redirect("/editor?updated=1");
+  return { ok: true };
 }
 
 export async function deleteEvent(formData: FormData) {

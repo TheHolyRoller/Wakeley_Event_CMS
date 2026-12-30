@@ -1,0 +1,1 @@
+-- Applied empty because the editor seed was added in the following migration.

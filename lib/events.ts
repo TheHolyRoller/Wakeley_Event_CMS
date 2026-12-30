@@ -38,6 +38,21 @@ export const EVENT_TIMEZONES = [
   "America/Los_Angeles",
 ] as const;
 
+export const DEFAULT_DELETE_AFTER_DAYS = 30;
+
+export function addCalendarDays(date: string, days: number) {
+  const [year, month, day] = date.split("-").map(Number);
+  const next = new Date(Date.UTC(year, month - 1, day + days));
+  return next.toISOString().slice(0, 10);
+}
+
+export function defaultDeleteDateFromInstant(iso: string, timeZone: string) {
+  return addCalendarDays(
+    isoToZonedParts(iso, timeZone).date,
+    DEFAULT_DELETE_AFTER_DAYS,
+  );
+}
+
 export function formatEventWhen(iso: string, timeZone: string) {
   return new Intl.DateTimeFormat("en-GB", {
     timeZone,

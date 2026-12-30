@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { GoogleSignInButton } from "./google-button";
 
 async function LoginError({
   searchParams,
@@ -37,7 +36,12 @@ export default function LoginPage({
       <Suspense fallback={null}>
         <LoginError searchParams={searchParams} />
       </Suspense>
-      <GoogleSignInButton />
+      <a
+        href="/auth/google"
+        className="rounded-full bg-zinc-950 px-5 py-3 text-center text-sm font-medium text-white dark:bg-white dark:text-black"
+      >
+        Continue with Google
+      </a>
     </main>
   );
 }

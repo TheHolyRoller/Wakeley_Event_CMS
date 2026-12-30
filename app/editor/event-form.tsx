@@ -1,24 +1,55 @@
 "use client";
 
-import { useActionState } from "react";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
 import {
   createEvent,
   updateEvent,
   type EventFormState,
 } from "@/app/actions/events";
+import { EVENT_IMAGE_ACCEPT, eventImageError } from "@/lib/event-image";
 import {
   EVENT_TIMEZONES,
+  defaultDeleteDateFromInstant,
   isoToZonedParts,
   type EventRecord,
 } from "@/lib/events";
 
-const initialState: EventFormState = {};
 const fieldClass =
   "rounded-lg border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-950";
 
-export function EventForm({ event }: { event?: EventRecord }) {
-  const actionFn = event ? updateEvent : createEvent;
-  const [state, action, pending] = useActionState(actionFn, initialState);
+function initialDeleteParts(
+  event: EventRecord | undefined,
+  defaultDeleteDate: string | undefined,
+) {
+  if (event?.delete_at) {
+    return isoToZonedParts(event.delete_at, event.timezone);
+  }
+
+  if (event && event.recurrence === "none") {
+    return {
+      date: defaultDeleteDateFromInstant(event.created_at, event.timezone),
+      time: "00:00",
+    };
+  }
+
+  if (!event && defaultDeleteDate) {
+    return { date: defaultDeleteDate, time: "00:00" };
+  }
+
+  return { date: "", time: "00:00" };
+}
+
+export function EventForm({
+  event,
+  defaultDeleteDate,
+}: {
+  event?: EventRecord;
+  defaultDeleteDate?: string;
+}) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [state, setState] = useState<EventFormState>({});
   const starts = event
     ? isoToZonedParts(event.starts_at, event.timezone)
     : { date: "", time: "18:00" };
@@ -28,12 +59,72 @@ export function EventForm({ event }: { event?: EventRecord }) {
   const recurrenceUntil = event?.recurrence_until
     ? isoToZonedParts(event.recurrence_until, event.timezone)
     : { date: "", time: "23:59" };
-  const deleteAt = event?.delete_at
-    ? isoToZonedParts(event.delete_at, event.timezone)
-    : { date: "", time: "00:00" };
+  const initialDelete = initialDeleteParts(event, defaultDeleteDate);
+  const autoDeleteDate = event
+    ? defaultDeleteDateFromInstant(event.created_at, event.timezone)
+    : (defaultDeleteDate ?? "");
+  const [recurrence, setRecurrence] = useState(event?.recurrence ?? "none");
+  const [deleteDate, setDeleteDate] = useState(initialDelete.date);
+  const [deleteTime, setDeleteTime] = useState(initialDelete.time);
+  const [deleteDateTouched, setDeleteDateTouched] = useState(
+    Boolean(event?.delete_at),
+  );
+  const [clientError, setClientError] = useState<string | null>(null);
+
+  function resetCreateForm(form: HTMLFormElement) {
+    form.reset();
+    setRecurrence("none");
+    setDeleteDate(defaultDeleteDate ?? "");
+    setDeleteTime("00:00");
+    setDeleteDateTouched(false);
+  }
+
+  function handleSubmit(submitEvent: React.FormEvent<HTMLFormElement>) {
+    submitEvent.preventDefault();
+    if (pending) {
+      return;
+    }
+
+    const form = submitEvent.currentTarget;
+    const formData = new FormData(form);
+    const image = formData.get("image_file");
+    if (image instanceof File && image.size > 0) {
+      const imageError = eventImageError(image);
+      if (imageError) {
+        setClientError(imageError);
+        setState({});
+        return;
+      }
+    }
+
+    setClientError(null);
+    startTransition(async () => {
+      const result = event
+        ? await updateEvent({}, formData)
+        : await createEvent({}, formData);
+      setState(result);
+      if (result.ok) {
+        if (!event) {
+          resetCreateForm(form);
+        }
+        router.refresh();
+      }
+    });
+  }
+
+  const error = clientError ?? state.error ?? null;
+  const saved = Boolean(state.ok) && !pending && !error;
 
   return (
-    <form action={action} className="grid gap-4">
+    <form onSubmit={handleSubmit} className="relative grid gap-4">
+      {pending ? (
+        <div className="absolute inset-0 z-10 flex items-center justify-center rounded-xl bg-white/70 dark:bg-zinc-950/70">
+          <div className="flex items-center gap-3 rounded-full border border-zinc-200 bg-white px-4 py-2 text-sm font-medium shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+            <span className="h-4 w-4 animate-spin rounded-full border-2 border-zinc-300 border-t-zinc-950 dark:border-zinc-600 dark:border-t-white" />
+            {event ? "Saving event..." : "Creating event..."}
+          </div>
+        </div>
+      ) : null}
       {event ? <input type="hidden" name="id" value={event.id} /> : null}
       <label className="grid gap-1 text-sm">
         Title
@@ -152,10 +243,13 @@ export function EventForm({ event }: { event?: EventRecord }) {
         <input
           type="file"
           name="image_file"
-          accept="image/jpeg,image/png,image/webp,image/gif"
+          accept={EVENT_IMAGE_ACCEPT}
           className={fieldClass}
         />
       </label>
+      <p className="text-sm text-zinc-600 dark:text-zinc-400">
+        JPEG, PNG, WebP, or GIF up to 4 MB.
+      </p>
       {event?.image_url ? (
         <img
           src={event.image_url}
@@ -206,7 +300,20 @@ export function EventForm({ event }: { event?: EventRecord }) {
           Recurrence
           <select
             name="recurrence"
-            defaultValue={event?.recurrence ?? "none"}
+            value={recurrence}
+            onChange={(changeEvent) => {
+              const nextRecurrence = changeEvent.target.value as EventRecord["recurrence"];
+              setRecurrence(nextRecurrence);
+              if (deleteDateTouched) {
+                return;
+              }
+              if (nextRecurrence === "none") {
+                setDeleteDate(autoDeleteDate);
+                setDeleteTime("00:00");
+                return;
+              }
+              setDeleteDate("");
+            }}
             className={fieldClass}
           >
             <option value="none">None</option>
@@ -250,7 +357,11 @@ export function EventForm({ event }: { event?: EventRecord }) {
           <input
             type="date"
             name="delete_date"
-            defaultValue={deleteAt.date}
+            value={deleteDate}
+            onChange={(changeEvent) => {
+              setDeleteDateTouched(true);
+              setDeleteDate(changeEvent.target.value);
+            }}
             className={fieldClass}
           />
         </label>
@@ -259,11 +370,19 @@ export function EventForm({ event }: { event?: EventRecord }) {
           <input
             type="time"
             name="delete_time"
-            defaultValue={deleteAt.time}
+            value={deleteTime}
+            onChange={(changeEvent) => {
+              setDeleteDateTouched(true);
+              setDeleteTime(changeEvent.target.value);
+            }}
             className={fieldClass}
           />
         </label>
       </div>
+      <p className="text-sm text-zinc-600 dark:text-zinc-400">
+        One-off events default to deletion 30 days after creation. You can
+        change the delete date and time, or clear them to keep the event.
+      </p>
       <label className="flex items-center gap-2 text-sm">
         <input
           type="checkbox"
@@ -272,13 +391,27 @@ export function EventForm({ event }: { event?: EventRecord }) {
         />
         {event ? "Published" : "Publish immediately"}
       </label>
-      {state.error ? <p className="text-sm text-red-600">{state.error}</p> : null}
+      {error ? <p className="text-sm text-red-600">{error}</p> : null}
+      {saved ? (
+        <p className="text-sm text-green-700">
+          {event ? "Event saved." : "Event created."}
+        </p>
+      ) : null}
       <button
         type="submit"
         disabled={pending}
-        className="rounded-full bg-zinc-950 px-5 py-3 text-sm font-medium text-white disabled:opacity-60 dark:bg-white dark:text-black"
+        className="inline-flex items-center justify-center gap-2 rounded-full bg-zinc-950 px-5 py-3 text-sm font-medium text-white disabled:opacity-60 dark:bg-white dark:text-black"
       >
-        {pending ? "Saving..." : event ? "Save changes" : "Create event"}
+        {pending ? (
+          <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white dark:border-black/30 dark:border-t-black" />
+        ) : null}
+        {pending
+          ? event
+            ? "Saving..."
+            : "Creating..."
+          : event
+            ? "Save changes"
+            : "Create event"}
       </button>
     </form>
   );

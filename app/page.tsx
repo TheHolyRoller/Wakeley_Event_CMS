@@ -49,6 +49,11 @@ async function UpcomingEvents() {
                 {event.badge_text}
               </span>
             ) : null}
+            {event.type ? (
+              <span className="rounded-full bg-zinc-100 px-2 py-1 text-xs dark:bg-zinc-800">
+                {event.type}
+              </span>
+            ) : null}
           </div>
           <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
             {formatEventWhen(event.next_start, event.timezone)} –{" "}
@@ -56,6 +61,14 @@ async function UpcomingEvents() {
           </p>
           {event.location_name ? (
             <p className="mt-2 text-sm">{event.location_name}</p>
+          ) : null}
+          {event.speaker_name ? (
+            <p className="mt-2 text-sm font-medium">{event.speaker_name}</p>
+          ) : null}
+          {event.speaker_description ? (
+            <p className="mt-1 text-sm leading-6 text-zinc-700 dark:text-zinc-300">
+              {event.speaker_description}
+            </p>
           ) : null}
           {event.description ? (
             <p className="mt-3 text-sm leading-6 text-zinc-700 dark:text-zinc-300">

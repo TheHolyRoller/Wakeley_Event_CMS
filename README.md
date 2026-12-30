@@ -1,11 +1,11 @@
-# Event CMS
+# Wakeley Event CMS
 
-Public events listing and editor tools for Tirana City, backed by the Supabase project `nswtwvlmvadvfgchnaqn`.
+Public events listing and editor tools, backed by a dedicated Supabase project and the Cloudflare R2 bucket `wakeley-event-cms`.
 
 ## Getting started
 
 1. Copy `.env.example` to `.env.local`.
-2. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` from the Supabase project.
+2. Set the Supabase, R2, and Google Sheets values for this project only.
 3. Install dependencies and start the app:
 
 ```bash
@@ -21,6 +21,7 @@ Open [http://localhost:3000](http://localhost:3000).
 - `/login` starts Google sign-in for the authorized editor.
 - `/editor` creates events after the authorized Google account signs in.
 - `/contact` accepts a public contact request.
+- `/prayer` accepts a public prayer request.
 - `/api/events` returns published upcoming events when the request includes the publishable key.
 - `/api/contact` saves a contact request to Google Sheets.
 
@@ -35,4 +36,8 @@ Open [http://localhost:3000](http://localhost:3000).
 
 ## Database
 
-Schema migrations live in `supabase/migrations`. They match the remote project history for `events`, `editors`, `upcoming_events`, and the daily cleanup job.
+Schema migrations live in `supabase/migrations`. Apply them only to this project's Supabase database.
+
+## Storage
+
+Event images upload to the R2 bucket `wakeley-event-cms`. Keep this bucket and its API token separate from other apps.

@@ -1,9 +1,14 @@
 import Link from "next/link";
+import { io } from "next/cache";
 import { Suspense } from "react";
 import { createClient } from "@/utils/supabase/server";
 import { DeleteEventButton } from "./delete-event-button";
 import { EventForm } from "./event-form";
-import { formatEventWhen, type EventRecord } from "@/lib/events";
+import {
+  defaultDeleteDateFromInstant,
+  formatEventWhen,
+  type EventRecord,
+} from "@/lib/events";
 
 async function EditorContent({
   searchParams,
@@ -46,6 +51,11 @@ async function EditorContent({
     .order("starts_at", { ascending: true });
 
   const events = (data ?? []) as EventRecord[];
+  await io();
+  const defaultDeleteDate = defaultDeleteDateFromInstant(
+    new Date().toISOString(),
+    "Europe/Tirane",
+  );
 
   return (
     <div className="grid gap-8 lg:grid-cols-[1.1fr_0.9fr]">
@@ -66,7 +76,7 @@ async function EditorContent({
           </p>
         ) : null}
         <div className="mt-4">
-          <EventForm />
+          <EventForm defaultDeleteDate={defaultDeleteDate} />
         </div>
       </section>
       <section className="rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-950">
@@ -93,6 +103,11 @@ async function EditorContent({
                 <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
                   {formatEventWhen(event.starts_at, event.timezone)}
                 </p>
+                {event.type || event.speaker_name ? (
+                  <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+                    {[event.type, event.speaker_name].filter(Boolean).join(" · ")}
+                  </p>
+                ) : null}
                 <div className="mt-3 flex items-center gap-4">
                   <Link
                     href={`/editor/${event.id}`}

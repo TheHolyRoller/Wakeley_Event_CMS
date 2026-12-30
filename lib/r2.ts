@@ -1,12 +1,5 @@
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
-
-const ALLOWED_TYPES = new Set([
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/gif",
-]);
-const MAX_BYTES = 4 * 1024 * 1024;
+import { eventImageError } from "@/lib/event-image";
 
 function requiredEnv(name: string) {
   const value = process.env[name];
@@ -37,12 +30,9 @@ function extensionFor(type: string) {
 export async function uploadEventImage(
   file: File,
 ): Promise<{ url: string } | { error: string }> {
-  if (!ALLOWED_TYPES.has(file.type)) {
-    return { error: "Image must be a JPEG, PNG, WebP, or GIF." };
-  }
-
-  if (file.size > MAX_BYTES) {
-    return { error: "Image must be 4 MB or smaller." };
+  const imageError = eventImageError(file);
+  if (imageError) {
+    return { error: imageError };
   }
 
   const key = `events/${crypto.randomUUID()}.${extensionFor(file.type)}`;

@@ -1,11 +1,12 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  allowedDevOrigins: ["127.0.0.1", "[::1]", "192.168.0.7"],
   experimental: {
     agentFeedback: true,
+    reactDebugChannel: false,
     serverActions: {
-      bodySizeLimit: "5mb",
+      bodySizeLimit: "6mb",
     },
   },
   cacheComponents: true,
