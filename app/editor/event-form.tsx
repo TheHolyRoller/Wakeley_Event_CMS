@@ -2,11 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import {
-  createEvent,
-  updateEvent,
-  type EventFormState,
-} from "@/app/actions/events";
+import type { EventFormState } from "@/lib/event-form-state";
 import { EVENT_IMAGE_ACCEPT, eventImageError } from "@/lib/event-image";
 import {
   EVENT_TIMEZONES,
@@ -99,15 +95,25 @@ export function EventForm({
 
     setClientError(null);
     startTransition(async () => {
-      const result = event
-        ? await updateEvent({}, formData)
-        : await createEvent({}, formData);
-      setState(result);
-      if (result.ok) {
-        if (!event) {
-          resetCreateForm(form);
+      try {
+        const response = await fetch("/api/editor/events", {
+          method: "POST",
+          body: formData,
+        });
+        const result = (await response.json()) as EventFormState;
+        setState(
+          result.error || result.ok
+            ? result
+            : { error: "The event could not be saved." },
+        );
+        if (result.ok) {
+          if (!event) {
+            resetCreateForm(form);
+          }
+          router.refresh();
         }
-        router.refresh();
+      } catch {
+        setState({ error: "The event could not be saved." });
       }
     });
   }

@@ -5,6 +5,7 @@ const nextConfig: NextConfig = {
   experimental: {
     agentFeedback: true,
     reactDebugChannel: false,
+    proxyClientMaxBodySize: "12mb",
     serverActions: {
       bodySizeLimit: "6mb",
     },
